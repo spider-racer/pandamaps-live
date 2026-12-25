@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PandaMaps · Rastreamento ao vivo</title>
+  <meta name="description" content="Acompanhe o trajeto do motorista ao vivo: mapa, chegada prevista, distância e velocidade.">
+  <meta property="og:title" content="PandaMaps · Rastreamento ao vivo">
+  <meta property="og:description" content="Acompanhe o trajeto do motorista ao vivo: mapa, chegada prevista e velocidade.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#070B0F">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230B1319'/%3E%3Ccircle cx='32' cy='34' r='19' fill='%23F2F8F8'/%3E%3Ccircle cx='17' cy='17' r='9' fill='%23F2F8F8'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23F2F8F8'/%3E%3Cellipse cx='23' cy='33' rx='6' ry='8' fill='%230B1319' transform='rotate(-18 23 33)'/%3E%3Cellipse cx='41' cy='33' rx='6' ry='8' fill='%230B1319' transform='rotate(18 41 33)'/%3E%3Cellipse cx='32' cy='43' rx='4' ry='3' fill='%230FA3A0'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="app">
+    <div id="map" role="application" aria-label="Mapa do trajeto ao vivo"></div>
+    <div class="map-shade" aria-hidden="true"></div>
+
+    <div id="ui">
+      <header class="topbar">
+        <div class="brand" aria-label="PandaMaps">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="24" height="24" fill="none">
+              <circle cx="9.5" cy="10.5" r="6" fill="#F2F8F8"/>
+              <circle cx="30.5" cy="10.5" r="6" fill="#F2F8F8"/>
+              <ellipse cx="20" cy="22.5" rx="13.5" ry="12" fill="#F2F8F8"/>
+              <ellipse cx="13.2" cy="21.6" rx="4.1" ry="5.4" fill="#0B1319" transform="rotate(-18 13.2 21.6)"/>
+              <ellipse cx="26.8" cy="21.6" rx="4.1" ry="5.4" fill="#0B1319" transform="rotate(18 26.8 21.6)"/>
+              <circle cx="14.1" cy="20.7" r="1.25" fill="#F2F8F8"/>
+              <circle cx="25.9" cy="20.7" r="1.25" fill="#F2F8F8"/>
+              <ellipse cx="20" cy="26.6" rx="2.3" ry="1.7" fill="#0B1319"/>
+              <path d="M17 29.6c1.9 1.5 4.1 1.5 6 0" stroke="#0B1319" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">Panda<span>Maps</span></span>
+        </div>
+
+        <div class="live-badge" id="liveBadge" data-state="waiting" role="status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="liveText">AGUARDANDO</span>
+        </div>
+      </header>
+
+      <section class="stack" id="stack" aria-label="Resumo do trajeto">
+        <div class="card dest-card" id="destCard" hidden>
+          <span class="dest-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 21V4"/><path d="M6 5h11.5l-2.6 4.2 2.6 4.2H6"/>
+            </svg>
+          </span>
+          <div class="dest-body">
+            <span class="label">Destino</span>
+            <h1 id="destName">Destino</h1>
+          </div>
+        </div>
+
+        <div class="card hero-card" id="etaCard" hidden>
+          <div class="hero-top">
+            <span class="label">Chegada prevista</span>
+            <span class="chip" id="etaMin">— min</span>
+          </div>
+          <div class="eta-clock" id="etaClock">--:--</div>
+          <div class="hero-stats">
+            <div class="stat">
+              <span class="stat-label">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6"/>
+                </svg>
+                Distância restante
+              </span>
+              <span class="stat-value" id="distVal">—</span>
+            </div>
+            <span class="stat-sep" aria-hidden="true"></span>
+            <div class="stat">
+              <span class="stat-label">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 17a9 9 0 1 1 15 0"/><path d="M12 13.5 15.5 9"/><circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/>
+                </svg>
+                Velocidade agora
+              </span>
+              <span class="stat-value"><span id="speedVal">—</span><small> km/h</small></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="waiting" id="waiting" aria-labelledby="waitTitle">
+        <div class="waiting-card card">
+          <div class="sonar" aria-hidden="true">
+            <span class="sonar-ring"></span>
+            <span class="sonar-ring"></span>
+            <span class="sonar-core">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#04211F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z" fill="#7DF3EA" stroke="none"/>
+                <circle cx="12" cy="10" r="2.4" fill="#04211F" stroke="none"/>
+              </svg>
+            </span>
+          </div>
+          <h2 id="waitTitle">Aguardando o motorista</h2>
+          <p class="waiting-msg" id="waitMsg">Aguardando o motorista iniciar o compartilhamento…</p>
+          <p class="waiting-hint" id="waitHint" hidden></p>
+          <div class="waiting-status" id="waitStatus" data-state="connecting" role="status" aria-live="polite">
+            <span class="mini-dot" aria-hidden="true"></span>
+            <span id="waitStatusText">Conectando ao servidor…</span>
+          </div>
+          <a class="btn-demo" id="demoBtn" href="?demo=1">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a.8.8 0 0 0 1.2.7l10.4-6.5a.8.8 0 0 0 0-1.4L9.2 4.8A.8.8 0 0 0 8 5.5Z"/></svg>
+            Ver modo demonstração
+          </a>
+          <p class="waiting-foot">Simulação de um carro circulando em São Paulo</p>
+        </div>
+      </section>
+
+      <div class="bottom-dock" id="bottomDock" hidden>
+        <div class="dock-row">
+          <div class="dock-note" id="dockNote" data-kind="demo" role="status" aria-live="polite" hidden>
+            <span class="mini-dot" aria-hidden="true"></span>
+            <span id="dockNoteText"></span>
+          </div>
+          <div class="map-controls">
+            <button class="map-btn" id="recenterBtn" type="button" aria-label="Recentralizar no carro" title="Recentralizar no carro">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+                <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>
+              </svg>
+            </button>
+            <button class="map-btn" id="fullscreenBtn" type="button" aria-label="Tela cheia" aria-pressed="false" title="Tela cheia">
+              <svg class="ico-expand" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>
+              </svg>
+              <svg class="ico-collapse" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <section class="card status-card" id="statusCard" data-state="live" aria-label="Status do veículo">
+          <div class="status-main">
+            <span class="car-tile" aria-hidden="true">
+              <svg viewBox="0 0 32 48" width="24" height="36" fill="none">
+                <defs>
+                  <linearGradient id="pm-mini-body" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#3FE7DC"/><stop offset=".45" stop-color="#12ADA7"/><stop offset=".8" stop-color="#0FA3A0"/><stop offset="1" stop-color="#086360"/>
+                  </linearGradient>
+                </defs>
+                <rect x="2.5" y="10" width="3" height="7" rx="1.4" fill="#0A1014"/><rect x="26.5" y="10" width="3" height="7" rx="1.4" fill="#0A1014"/>
+                <rect x="2.5" y="30" width="3" height="7" rx="1.4" fill="#0A1014"/><rect x="26.5" y="30" width="3" height="7" rx="1.4" fill="#0A1014"/>
+                <rect x="4" y="3" width="24" height="42" rx="10" fill="url(#pm-mini-body)"/>
+                <path d="M7.5 15.5Q16 13.6 24.5 15.5L25.5 20.5Q16 18.8 6.5 20.5Z" fill="#0D262C"/>
+                <rect x="6.8" y="21.6" width="18.4" height="12.6" rx="3.6" fill="#0C2227"/>
+                <path d="M7.5 36.2Q16 38.2 24.5 36.2L24 39.5Q16 41.2 8 39.5Z" fill="#0D262C"/>
+                <path d="M6.5 8.2h5M20.5 8.2h5" stroke="#EAFCFF" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M7 41.4h5.5M19.5 41.4H25" stroke="#FF4258" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="car-info">
+              <strong class="car-name">BYD Atto 2</strong>
+              <span class="car-trim"><i class="trim-dot" aria-hidden="true"></i>Malachite</span>
+            </div>
+            <div class="status-info">
+              <strong class="status-title" id="statusTitle">Conectando…</strong>
+              <span class="status-sub" id="statusSub">Aguardando sinal</span>
+            </div>
+          </div>
+          <div class="progress" id="progress" role="progressbar" aria-label="Progresso do trajeto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressFill"></i></div>
+          <div class="status-foot">
+            <span id="accuracyTxt">GPS —</span>
+            <span id="updatedTxt">Sem dados</span>
+          </div>
+        </section>
+      </div>
+
+      <footer class="attrib">
+        <span>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a></span>
+        <span class="attrib-sep" aria-hidden="true">·</span>
+        <span>PandaMaps</span>
+      </footer>
+    </div>
+  </main>
+
+  <noscript>
+    <div class="noscript">Ative o JavaScript para ver o trajeto ao vivo do PandaMaps.</div>
+  </noscript>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/mqtt@5.18.1/dist/mqtt.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
